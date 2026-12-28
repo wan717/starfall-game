@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>星际飞船大战 · STARFALL</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="hud-label">得分 SCORE</div>
+        <div id="hud-score" class="hud-value">0</div>
+        <div id="hud-combo" class="hud-combo hidden">x1.0 连击</div>
+      </div>
+
+      <div class="hud-center">
+        <div id="hud-wave" class="hud-wave">第 1 波</div>
+        <div id="boss-bar" class="boss-bar hidden">
+          <div class="boss-name" id="boss-name">旗舰 · 湮灭者</div>
+          <div class="boss-track"><div class="boss-fill" id="boss-fill"></div></div>
+        </div>
+        <div id="wave-banner" class="wave-banner hidden"></div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-stat">
+          <span class="hud-label">装甲</span>
+          <div class="bar bar-hull"><div class="bar-fill" id="hull-fill"></div></div>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">护盾</span>
+          <div class="bar bar-shield"><div class="bar-fill" id="shield-fill"></div></div>
+        </div>
+        <div class="hud-mini">
+          <span id="hud-weapon">武器 LV.1</span>
+          <span id="hud-missile">导弹 ×3</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="top-actions">
+      <button id="btn-sound" class="icon-btn" title="音效开关" aria-label="音效开关">🔊</button>
+      <button id="btn-pause" class="icon-btn hidden" title="暂停 (P)" aria-label="暂停">⏸</button>
+    </div>
+
+    <!-- 开始界面 -->
+    <section id="screen-start" class="screen">
+      <div class="panel">
+        <div class="eyebrow">INTERSTELLAR COMBAT · 深空纪元 2147</div>
+        <h1 class="title">星际飞船<span>大战</span></h1>
+        <p class="subtitle">STARFALL // 守住最后一道防线，击溃来袭的星际舰队</p>
+
+        <div class="controls-grid">
+          <div class="control-item"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动飞船</span></div>
+          <div class="control-item"><kbd>SPACE</kbd><span>主炮射击（长按）</span></div>
+          <div class="control-item"><kbd>SHIFT</kbd><span>相位冲刺（无敌）</span></div>
+          <div class="control-item"><kbd>E</kbd> / <kbd>右键</kbd><span>发射追踪导弹</span></div>
+          <div class="control-item"><kbd>P</kbd> / <kbd>ESC</kbd><span>暂停游戏</span></div>
+          <div class="control-item"><kbd>鼠标</kbd><span>移动瞄准 / 辅助操控</span></div>
+        </div>
+
+        <div class="tips">收集 <em class="c-cyan">武器晶核</em> 升级火力 · <em class="c-green">护盾电池</em> 恢复护盾 · <em class="c-amber">导弹补给</em> · <em class="c-red">维修模块</em> · 每 5 波迎战旗舰 BOSS</div>
+
+        <button id="btn-start" class="primary-btn">开始作战 <span>▶</span></button>
+        <div class="best-line">历史最高分：<strong id="start-best">0</strong></div>
+      </div>
+    </section>
+
+    <!-- 暂停界面 -->
+    <section id="screen-pause" class="screen hidden">
+      <div class="panel panel-compact">
+        <div class="eyebrow">SYSTEM PAUSED</div>
+        <h2 class="title-small">作战暂停</h2>
+        <button id="btn-resume" class="primary-btn">继续作战 <span>▶</span></button>
+        <button id="btn-restart-pause" class="ghost-btn">重新开始</button>
+      </div>
+    </section>
+
+    <!-- 结束界面 -->
+    <section id="screen-over" class="screen hidden">
+      <div class="panel panel-compact">
+        <div class="eyebrow">SIGNAL LOST</div>
+        <h2 class="title-small danger">飞船已被摧毁</h2>
+        <div class="result-grid">
+          <div><span>最终得分</span><strong id="over-score">0</strong></div>
+          <div><span>抵达波次</span><strong id="over-wave">1</strong></div>
+          <div><span>击毁敌舰</span><strong id="over-kills">0</strong></div>
+          <div><span>最高连击</span><strong id="over-combo">x1.0</strong></div>
+        </div>
+        <div id="over-record" class="record hidden">★ 新纪录！</div>
+        <button id="btn-retry" class="primary-btn">再次出征 <span>↻</span></button>
+      </div>
+    </section>
+
+    <!-- 移动端触控 -->
+    <div id="touch-controls" class="hidden">
+      <div id="touch-stick" class="touch-stick"><div class="touch-knob" id="touch-knob"></div></div>
+      <div class="touch-buttons">
+        <button id="touch-dash" class="touch-btn touch-dash">冲刺</button>
+        <button id="touch-missile" class="touch-btn touch-missile">导弹</button>
+        <button id="touch-fire" class="touch-btn touch-fire">开火</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
