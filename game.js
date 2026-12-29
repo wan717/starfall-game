@@ -11,7 +11,12 @@
 
   const $ = (id) => document.getElementById(id);
   const canvas = $('game');
-  const ctx = canvas.getContext('2d', { alpha: false });
+  // willReadFrequently 强制 CPU 光栅化，规避部分安卓 WebView 的 GPU Canvas 纵向拖影/花屏
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+  const withAlpha = (hex, a) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+  };
 
   const ui = {
     hud: $('hud'),
@@ -248,6 +253,8 @@
       this.bg = document.createElement('canvas');
       this.resize();
       window.addEventListener('resize', () => this.resize());
+      window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.resize());
       this.initStars();
       this.bindUI();
       ui.startBest.textContent = this.best();
@@ -258,13 +265,18 @@
     saveBest(v) { localStorage.setItem('starfall.best', String(v)); }
 
     resize() {
-      this.W = window.innerWidth;
-      this.H = window.innerHeight;
-      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (this.W === W && this.H === H && this.dpr === dpr && canvas.width) return;
+      this.W = W;
+      this.H = H;
+      this.dpr = dpr;
       canvas.width = Math.floor(this.W * this.dpr);
       canvas.height = Math.floor(this.H * this.dpr);
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       this.drawBackground();
+      if (this.stars) this.initStars();
       if (this.player) {
         this.player.x = clamp(this.player.x, 20, this.W - 20);
         this.player.y = clamp(this.player.y, 20, this.H - 20);
@@ -273,8 +285,10 @@
 
     drawBackground() {
       const b = this.bg;
-      b.width = this.W; b.height = this.H;
-      const g = b.getContext('2d');
+      b.width = Math.floor(this.W * this.dpr);
+      b.height = Math.floor(this.H * this.dpr);
+      const g = b.getContext('2d', { willReadFrequently: true });
+      g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       const grad = g.createLinearGradient(0, 0, 0, this.H);
       grad.addColorStop(0, '#030713');
       grad.addColorStop(0.55, '#060d22');
@@ -1082,7 +1096,12 @@
 
     // ---------- 绘制 ----------
     draw() {
-      ctx.drawImage(this.bg, 0, 0);
+      // 每帧重置变换与状态并整屏不透明清屏，避免安卓 WebView 偶发的画布状态/残影累积
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#030713';
+      ctx.fillRect(0, 0, this.W, this.H);
+      ctx.drawImage(this.bg, 0, 0, this.W, this.H);
       ctx.save();
       if (this.shake > 0) ctx.translate(rand(-this.shake, this.shake), rand(-this.shake, this.shake));
       this.drawStars();
@@ -1204,11 +1223,15 @@
         ctx.rotate(e.angle);
         const flash = e.flash > 0;
         const col = flash ? '#ffffff' : e.color;
-        ctx.shadowBlur = 14;
-        ctx.shadowColor = e.color;
+        // 用低透明度径向光晕代替 shadowBlur（移动端 GPU/CPU 上都更稳定、更快）
+        const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, e.r * 2.2);
+        glow.addColorStop(0, withAlpha(e.color, 0.28));
+        glow.addColorStop(1, withAlpha(e.color, 0));
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(0, 0, e.r * 2.2, 0, TAU); ctx.fill();
         ctx.fillStyle = col;
-        ctx.strokeStyle = flash ? '#ffffff' : 'rgba(255,255,255,0.55)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = flash ? '#ffffff' : 'rgba(255,255,255,0.75)';
+        ctx.lineWidth = 1.6;
 
         switch (e.type) {
           case 'scout':
@@ -1306,7 +1329,6 @@
 
     miniHP(x, y, w, ratio, color) {
       ctx.save();
-      ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       ctx.fillRect(x - w / 2, y, w, 4);
       ctx.fillStyle = color;
@@ -1316,26 +1338,30 @@
 
     drawBullets() {
       ctx.save();
-      ctx.shadowBlur = 12;
       for (const b of this.bullets) {
-        ctx.shadowColor = b.color;
-        ctx.fillStyle = b.color;
         if (b.type === 'missile') {
           ctx.save();
           ctx.translate(b.x, b.y);
           ctx.rotate(b.angle);
+          ctx.fillStyle = withAlpha(b.color, 0.28);
+          ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.fill();
+          ctx.fillStyle = b.color;
           ctx.beginPath();
           ctx.moveTo(0, -9); ctx.lineTo(4, 5); ctx.lineTo(-4, 5);
           ctx.closePath(); ctx.fill();
           ctx.restore();
         } else {
+          ctx.fillStyle = withAlpha(b.color, 0.3);
+          ctx.fillRect(b.x - 3.5, b.y - 10, 7, 18);
+          ctx.fillStyle = b.color;
           ctx.fillRect(b.x - 1.5, b.y - 9, 3, 15);
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(b.x - 0.8, b.y - 7, 1.6, 10);
         }
       }
       for (const b of this.enemyBullets) {
-        ctx.shadowColor = b.color;
+        ctx.fillStyle = withAlpha(b.color, 0.25);
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 2, 0, TAU); ctx.fill();
         ctx.fillStyle = b.color;
         ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
         ctx.fillStyle = '#fff';
@@ -1352,15 +1378,16 @@
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(Math.sin(p.t * 2) * 0.2);
-        ctx.shadowBlur = 16;
-        ctx.shadowColor = c;
+        ctx.fillStyle = withAlpha(c, 0.18);
+        ctx.beginPath();
+        ctx.moveTo(0, -18); ctx.lineTo(17, 0); ctx.lineTo(0, 18); ctx.lineTo(-17, 0);
+        ctx.closePath(); ctx.fill();
         ctx.strokeStyle = c;
         ctx.fillStyle = 'rgba(6, 18, 40, 0.85)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(0, -13); ctx.lineTo(12, 0); ctx.lineTo(0, 13); ctx.lineTo(-12, 0);
         ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.shadowBlur = 0;
         ctx.fillStyle = c;
         ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1390,7 +1417,6 @@
         ctx.font = `bold ${t.size}px "Segoe UI", sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillStyle = t.color;
-        ctx.shadowBlur = 8; ctx.shadowColor = t.color;
         ctx.fillText(t.text, t.x, t.y);
         ctx.restore();
       }
